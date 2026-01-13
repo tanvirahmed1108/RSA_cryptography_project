@@ -1,0 +1,395 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RSA Encryption Tool - Auto Prime Generation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #f3f4f6; }
+        .card { background-color: white; box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -2px rgba(0, 0, 0, 0.1); border-radius: 12px; }
+        .section-title { font-weight: 700; color: #1f2937; margin-bottom: 0.75rem; font-size: 1.125rem; }
+        .button-primary { background-color: #10b981; color: white; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; transition: background-color 0.2s; }
+        .button-primary:hover { background-color: #059669; }
+        .button-secondary { background-color: #e5e7eb; color: #1f2937; padding: 0.75rem 1.5rem; border-radius: 8px; font-weight: 600; transition: background-color 0.2s; }
+        .button-secondary:hover { background-color: #d1d5db; }
+        .input-style { width: 100%; padding: 0.5rem 0.75rem; border: 1px solid #d1d5db; border-radius: 6px; }
+        .result-box { background-color: #f9fafb; padding: 0.75rem; border-radius: 6px; border: 1px solid #e5e7eb; overflow-x: auto; font-size: 0.875rem; color: #374151; }
+        .warning { background-color: #fef3c7; color: #92400e; padding: 0.5rem; border-radius: 6px; margin-top: 0.5rem; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div id="app" class="max-w-4xl mx-auto space-y-8">
+        <h1 class="text-3xl font-bold text-center text-gray-800">RSA Algorithm Demonstrator</h1>
+
+        <!-- 0. Authentication Status (Boilerplate) -->
+        <div id="auth-status" class="text-center text-sm text-gray-500">
+            Initializing...
+        </div>
+
+        <!-- 1. Key Generation -->
+        <div class="card p-6 space-y-4">
+            <div class="flex justify-between items-center">
+                <h2 class="section-title">1. Key Generation (Auto-Primes)</h2>
+                <button id="generateKeysBtn" class="button-primary flex items-center">
+                    <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2v4a2 2 0 01-2 2h-4a2 2 0 01-2-2v-4a2 2 0 012-2h4z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 9v-2a2 2 0 00-2-2H9a2 2 0 00-2 2v2"></path></svg>
+                    Generate New Keys
+                </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Prime P (Generated)</label>
+                    <input type="text" id="primeP" class="input-style bg-gray-50" readonly>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-gray-700">Prime Q (Generated)</label>
+                    <input type="text" id="primeQ" class="input-style bg-gray-50" readonly>
+                </div>
+            </div>
+
+            <div class="space-y-2 pt-2">
+                <label class="block text-sm font-medium text-gray-700">Public Key (e, n)</label>
+                <div class="result-box">
+                    e: <span id="publicE"></span>, n: <span id="publicN"></span>
+                </div>
+                <label class="block text-sm font-medium text-gray-700">Private Key (d, n)</label>
+                <div class="result-box">
+                    d: <span id="privateD"></span>, n: <span id="privateN"></span>
+                </div>
+                <div id="key-details" class="text-xs text-gray-500 pt-2"></div>
+            </div>
+        </div>
+
+        <!-- 2. Message Input -->
+        <div class="card p-6 space-y-4">
+            <h2 class="section-title">2. Message Input</h2>
+            <textarea id="messageInput" class="input-style h-24" placeholder="Type your secret message here (e.g., hello)"></textarea>
+            <div class="flex items-center space-x-2">
+                <input type="checkbox" id="rawIntegerMode" class="rounded border-gray-300 text-teal-600 shadow-sm focus:border-teal-300 focus:ring focus:ring-teal-200 focus:ring-opacity-50">
+                <label for="rawIntegerMode" class="text-sm text-gray-600">Encrypt raw integer M (Bypass text-to-ASCII conversion)</label>
+            </div>
+            <button id="encryptDecryptBtn" class="button-primary w-full mt-4">Encrypt & Decrypt</button>
+        </div>
+
+        <!-- 3. Results -->
+        <div class="card p-6 space-y-4">
+            <h2 class="section-title">3. Results</h2>
+
+            <!-- Message Preparation -->
+            <div class="space-y-2">
+                <label class="block text-sm font-medium text-gray-700">Message Preparation</label>
+                <div id="preparationOutput" class="result-box text-xs">Awaiting input...</div>
+            </div>
+
+            <!-- Combined Message Integer -->
+            <div class="space-y-2">
+                <label class="block text-sm font-medium text-gray-700">Combined Message Integer (M)</label>
+                <div id="messageIntegerOutput" class="result-box">0</div>
+                <div id="messageError" class="warning hidden"></div>
+            </div>
+
+            <!-- Ciphertext -->
+            <div class="space-y-2">
+                <label class="block text-sm font-medium text-gray-700">Ciphertext (C = M^e mod n)</label>
+                <div id="ciphertextOutput" class="result-box">Awaiting encryption...</div>
+            </div>
+
+            <!-- Decrypted Text -->
+            <div class="space-y-2">
+                <label class="block text-sm font-medium text-gray-700">Decrypted Text</label>
+                <div id="decryptedOutput" class="result-box">Awaiting decryption...</div>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+        import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+        import { getFirestore, doc, setDoc, onSnapshot, collection, query } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+        // Global variables for Firebase context
+        const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+        const firebaseConfig = JSON.parse(typeof __firebase_config !== 'undefined' ? __firebase_config : '{}');
+        const initialAuthToken = typeof __initial_auth_token !== 'undefined' ? __initial_auth_token : null;
+
+        let db, auth, userId;
+        let p, q, n, phi, e, d;
+
+        // --- Utility Functions (BigInt compatible) ---
+
+        // Simple check for prime. Sufficient for demo purposes.
+        function isPrime(num) {
+            if (num <= 1n) return false;
+            if (num <= 3n) return true;
+            if (num % 2n === 0n || num % 3n === 0n) return false;
+            let i = 5n;
+            while (i * i <= num) {
+                if (num % i === 0n || num % (i + 2n) === 0n) return false;
+                i += 6n;
+            }
+            return true;
+        }
+
+        // Modular Exponentiation: (base^exponent) % modulus
+        function modPow(base, exp, mod) {
+            let res = 1n;
+            base %= mod;
+            while (exp > 0n) {
+                if (exp % 2n === 1n) {
+                    res = (res * base) % mod;
+                }
+                base = (base * base) % mod;
+                exp /= 2n;
+            }
+            return res;
+        }
+
+        // Greatest Common Divisor (GCD)
+        function gcd(a, b) {
+            while (b) {
+                [a, b] = [b, a % b];
+            }
+            return a;
+        }
+
+        // Extended Euclidean Algorithm for Modular Inverse
+        function modInverse(a, m) {
+            let m0 = m;
+            let x0 = 0n;
+            let x1 = 1n;
+
+            if (m === 1n) return 0n;
+
+            while (a > 1n) {
+                const q = a / m;
+                let t = m;
+                m = a % m;
+                a = t;
+                t = x0;
+                x0 = x1 - q * x0;
+                x1 = t;
+            }
+
+            if (x1 < 0n) {
+                x1 += m0;
+            }
+            return x1;
+        }
+
+        // Generates a random BigInt in a range (inclusive)
+        function generateRandomBigInt(min, max) {
+            const range = max - min + 1n;
+            let randomBigInt;
+            do {
+                // Generate a random number string of appropriate length
+                const length = range.toString().length;
+                let randomString = '';
+                for (let i = 0; i < length; i++) {
+                    randomString += Math.floor(Math.random() * 10);
+                }
+                randomBigInt = BigInt(randomString);
+            } while (randomBigInt < min || randomBigInt > max);
+            return randomBigInt;
+        }
+
+        // Generates a prime within a given range (e.g., 7-digit primes)
+        function generateRandomPrime(minRange, maxRange) {
+            let prime;
+            do {
+                // Ensure the number is odd to speed up prime checking
+                prime = generateRandomBigInt(minRange, maxRange);
+                if (prime % 2n === 0n) prime += 1n;
+            } while (!isPrime(prime));
+            return prime;
+        }
+
+        // --- RSA Core Logic ---
+
+        function generateKeys() {
+            // Set range for 7-digit primes (Min: 1,000,000, Max: 9,999,999)
+            // This ensures N is large enough (> 10^12) for common short text inputs.
+            const MIN_PRIME = 1000000n;
+            const MAX_PRIME = 9999999n;
+
+            document.getElementById('key-details').textContent = "Generating large primes... this may take a moment...";
+
+            p = generateRandomPrime(MIN_PRIME, MAX_PRIME);
+            q = generateRandomPrime(MIN_PRIME, MAX_PRIME);
+
+            // Ensure p != q
+            while (p === q) {
+                q = generateRandomPrime(MIN_PRIME, MAX_PRIME);
+            }
+
+            n = p * q;
+            phi = (p - 1n) * (q - 1n);
+
+            // Standard public exponent e=65537 (0x10001)
+            e = 65537n;
+
+            // Find private exponent d
+            d = modInverse(e, phi);
+
+            // Update UI
+            document.getElementById('primeP').value = p.toString();
+            document.getElementById('primeQ').value = q.toString();
+            document.getElementById('publicE').textContent = e.toString();
+            document.getElementById('publicN').textContent = n.toString();
+            document.getElementById('privateD').textContent = d.toString();
+            document.getElementById('privateN').textContent = n.toString();
+            document.getElementById('key-details').textContent = `Keys generated successfully. P, Q are ${p.toString().length} digits long. N is ${n.toString().length} digits long.`;
+        }
+
+
+        function textToBigInt(text) {
+            // Convert text to a single large BigInt M
+            // For security, M must be < N. We combine bytes using base 256
+            let M = 0n;
+            for (let i = 0; i < text.length; i++) {
+                // Shift the current integer left (multiply by 256) and add the next character code.
+                // This creates M as M = c_n * 256^n + ... + c_0
+                M = M * 256n + BigInt(text.charCodeAt(i));
+            }
+
+            // Also prepare the preparation output for display
+            const prepDetails = text.split('').map(char =>
+                `${char} (${char.charCodeAt(0)})`
+            ).join(', ');
+
+            document.getElementById('preparationOutput').innerHTML = `Text converted by packing ASCII codes (base 256):<br>Codes: ${prepDetails}`;
+
+            return M;
+        }
+
+        function bigIntToText(M) {
+            let text = '';
+            // Reverse the process: repeatedly take M mod 256 to get the character code.
+            while (M > 0n) {
+                const charCode = Number(M % 256n);
+                text = String.fromCharCode(charCode) + text;
+                M /= 256n;
+            }
+            return text;
+        }
+
+
+        function encryptDecrypt() {
+            const messageInput = document.getElementById('messageInput').value.trim();
+            const rawIntegerMode = document.getElementById('rawIntegerMode').checked;
+            const messageError = document.getElementById('messageError');
+
+            if (!p || !q) {
+                messageError.textContent = "Please generate keys first.";
+                messageError.classList.remove('hidden');
+                return;
+            }
+            messageError.classList.add('hidden');
+
+            let M;
+            if (rawIntegerMode) {
+                // Raw Integer Mode
+                try {
+                    M = BigInt(messageInput);
+                    document.getElementById('preparationOutput').textContent = "Raw integer M accepted.";
+                } catch (e) {
+                    messageError.textContent = "Invalid raw integer input.";
+                    messageError.classList.remove('hidden');
+                    return;
+                }
+            } else {
+                // Text Mode
+                M = textToBigInt(messageInput);
+            }
+
+            document.getElementById('messageIntegerOutput').textContent = M.toString();
+            document.getElementById('ciphertextOutput').textContent = 'Encrypting...';
+            document.getElementById('decryptedOutput').textContent = 'Decrypting...';
+
+            // 1. Check M < N constraint (THE FIX!)
+            if (M >= n) {
+                messageError.textContent = `Encryption Error: Message (M=${M.toString()}) is too large for the modulus (n=${n.toString()}). Use larger primes or a shorter message.`;
+                messageError.classList.remove('hidden');
+                document.getElementById('ciphertextOutput').textContent = 'Error';
+                document.getElementById('decryptedOutput').textContent = 'Error';
+                return;
+            }
+
+            // 2. Encryption: C = M^e mod n
+            const C = modPow(M, e, n);
+            document.getElementById('ciphertextOutput').textContent = C.toString();
+
+            // 3. Decryption: M_decrypted = C^d mod n
+            const M_decrypted = modPow(C, d, n);
+
+            let decryptedOutputText;
+            if (rawIntegerMode) {
+                decryptedOutputText = M_decrypted.toString();
+            } else {
+                // Convert BigInt back to text
+                decryptedOutputText = bigIntToText(M_decrypted);
+            }
+
+            document.getElementById('decryptedOutput').textContent = decryptedOutputText;
+        }
+
+
+        // --- Initialization and Event Listeners ---
+
+        function initApp() {
+            // Initial key generation on load
+            generateKeys();
+
+            document.getElementById('generateKeysBtn').addEventListener('click', generateKeys);
+            document.getElementById('encryptDecryptBtn').addEventListener('click', encryptDecrypt);
+        }
+
+        // --- Firebase/Auth Setup (Mandatory Boilerplate) ---
+
+        async function setupFirebase() {
+            if (Object.keys(firebaseConfig).length === 0) {
+                const statusElement = document.getElementById('auth-status');
+                statusElement.textContent = 'Firebase config missing. Running in local mode.';
+                statusElement.className = 'text-center text-sm text-red-500';
+                initApp();
+                return;
+            }
+
+            const statusElement = document.getElementById('auth-status');
+            try {
+                const app = initializeApp(firebaseConfig);
+                db = getFirestore(app);
+                auth = getAuth(app);
+
+                if (initialAuthToken) {
+                    await signInWithCustomToken(auth, initialAuthToken);
+                } else {
+                    await signInAnonymously(auth);
+                }
+
+                onAuthStateChanged(auth, (user) => {
+                    if (user) {
+                        userId = user.uid;
+                        statusElement.textContent = `User ID: ${userId}`;
+                        statusElement.className = 'text-center text-sm text-green-600';
+                    } else {
+                        statusElement.textContent = 'Signed out.';
+                        statusElement.className = 'text-center text-sm text-gray-500';
+                    }
+                    initApp(); // Start the app logic after auth is ready
+                });
+
+            } catch (error) {
+                console.error("Firebase Initialization Error:", error);
+                statusElement.textContent = `Auth Error: ${error.code}`;
+                statusElement.className = 'text-center text-sm text-red-500';
+                initApp(); // Run app logic even if auth fails
+            }
+        }
+
+        setupFirebase();
+    </script>
+</body>
+</html>
